@@ -5,7 +5,7 @@ import asyncio
 import math
 import signal
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import asdict
 from typing import Any
 
 from .config import BotConfig
@@ -28,6 +28,7 @@ from .phase2_engine import Phase2Engine, build_phase2_engine
 from .price_feed import RealBTCProxy
 from .position_sizer import PositionSizer, SizingInputs, SizingResult
 from .reporting import ReportGenerator
+from .runtime_common import ActiveEntryContext, best_post_only_price, costs_dict
 from .slack_reporter import SlackWebhookSink
 from .strike import StrikeTracker
 from .utils_time import minutes_remaining
@@ -40,49 +41,6 @@ class SyntheticOrderBookSource:
         bids = [OrderLevel(price=mid - tick, size=50), OrderLevel(price=mid - 2 * tick, size=100)]
         asks = [OrderLevel(price=mid + tick, size=50), OrderLevel(price=mid + 2 * tick, size=100)]
         return OrderBookSnapshot(bids=bids, asks=asks)
-
-
-@dataclass
-class ActiveEntryContext:
-    direction: str
-    token_id: str
-    limit_max: float
-    size: float
-
-
-def _best_post_only_price(snapshot: OrderBookSnapshot, tick_size: float, limit_max: float) -> float:
-    if snapshot.bids:
-        bid = snapshot.bids[0].price
-    else:
-        bid = 0.5
-    return min(limit_max, bid + max(0.0, tick_size))
-
-
-def _costs_dict(costs: CostBreakdown | None) -> dict[str, Any]:
-    if costs is None:
-        return {
-            "Spread": None,
-            "Est_Taker_Fee": None,
-            "Est_Maker_Friction": None,
-            "Est_Slippage": None,
-            "c_floor": None,
-            "c_dynamic": None,
-            "c_final": None,
-            "m0": None,
-            "Limit_max": None,
-        }
-
-    return {
-        "Spread": costs.spread,
-        "Est_Taker_Fee": costs.est_taker_fee,
-        "Est_Maker_Friction": costs.est_maker_friction,
-        "Est_Slippage": costs.est_slippage,
-        "c_floor": costs.c_floor,
-        "c_dynamic": costs.c_dynamic,
-        "c_final": costs.c_final,
-        "m0": costs.m0,
-        "Limit_max": costs.limit_max,
-    }
 
 
 async def run_bot(config: BotConfig, once: bool = False) -> None:
@@ -474,7 +432,7 @@ async def run_bot(config: BotConfig, once: bool = False) -> None:
                             )
                             active_entry = None
                         else:
-                            desired_price = _best_post_only_price(
+                            desired_price = best_post_only_price(
                                 snapshot=active_book,
                                 tick_size=market.tick_size,
                                 limit_max=active_entry.limit_max,
@@ -516,7 +474,7 @@ async def run_bot(config: BotConfig, once: bool = False) -> None:
                         ref_price=p_now,
                         buffer_vol=signal_outcome.buffer_vol,
                     )
-                    proposed = _best_post_only_price(
+                    proposed = best_post_only_price(
                         snapshot=active_book,
                         tick_size=market.tick_size,
                         limit_max=decision_costs.limit_max,
@@ -569,7 +527,7 @@ async def run_bot(config: BotConfig, once: bool = False) -> None:
                         ref_price=p_now,
                         buffer_vol=signal_outcome.buffer_vol,
                     )
-                    proposed = _best_post_only_price(
+                    proposed = best_post_only_price(
                         snapshot=target_book,
                         tick_size=market.tick_size,
                         limit_max=decision_costs.limit_max,
@@ -638,7 +596,7 @@ async def run_bot(config: BotConfig, once: bool = False) -> None:
                 "p_win_up": signal_outcome.p_win_up,
                 "p_win": signal_outcome.p_win_directional,
                 "Q_exec_size": decision_q_exec,
-                **_costs_dict(decision_costs),
+                **costs_dict(decision_costs),
                 "decision": decision_action,
                 "decision_reason": decision_reason,
                 "execution_actions": execution_actions,
@@ -742,6 +700,11 @@ def main() -> None:
     config = BotConfig.from_env()
     if args.mode:
         config = BotConfig(**{**asdict(config), "mode": args.mode})
+    if config.mode == "phase2" and config.multi_strategy_enabled:
+        from .multi_paper_runner import run_multi_with_restarts
+
+        asyncio.run(run_multi_with_restarts(config=config, once=args.once))
+        return
     asyncio.run(run_with_restarts(config=config, once=args.once))
 
 

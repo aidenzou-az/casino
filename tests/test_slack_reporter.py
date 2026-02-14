@@ -29,6 +29,13 @@ def test_build_epoch_slack_payload_readable() -> None:
             "first_ts": 1_770_881_000,
             "last_ts": 1_770_881_390,
             "coverage_pct": 65.0,
+            "drop_total": 4,
+            "max_consecutive_drop": 2,
+            "queue_depth_p95": 1.0,
+            "consume_latency_p95": 220.0,
+            "staleness_p95_ms": 900.0,
+            "timeout_count": 1,
+            "comparability_degraded": True,
         },
     )
 
@@ -38,6 +45,7 @@ def test_build_epoch_slack_payload_readable() -> None:
     assert "结论" in payload["blocks"][1]["text"]["text"]
     assert "Top阻塞原因" in payload["blocks"][3]["text"]["text"]
     assert any("仓位层摘要" in block.get("text", {}).get("text", "") for block in payload["blocks"])
+    assert any("消费与可比性" in block.get("text", {}).get("text", "") for block in payload["blocks"])
 
 
 def test_build_daily_slack_payload_readable() -> None:

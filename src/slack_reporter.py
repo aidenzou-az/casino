@@ -95,6 +95,14 @@ def _build_epoch_payload(payload: dict[str, Any]) -> dict[str, Any]:
     order_expired_count = int(payload.get("order_expired_count") or 0)
     pnl_gross_usdc = _fmt_float(payload.get("pnl_gross_usdc"), 4)
     pnl_net_usdc = _fmt_float(payload.get("pnl_net_usdc"), 4)
+    drop_total = int(payload.get("drop_total") or 0)
+    drop_rate = _pct(drop_total, ticks)
+    max_consecutive_drop = int(payload.get("max_consecutive_drop") or 0)
+    queue_depth_p95 = _fmt_float(payload.get("queue_depth_p95"), 3)
+    consume_latency_p95 = _fmt_float(payload.get("consume_latency_p95"), 2)
+    staleness_p95_ms = _fmt_float(payload.get("staleness_p95_ms"), 2)
+    timeout_count = int(payload.get("timeout_count") or 0)
+    comparability_degraded = bool(payload.get("comparability_degraded"))
 
     coverage_line = _coverage_line(payload)
     top_blockers = _top_counts(blocker_counts, 3)
@@ -172,6 +180,19 @@ def _build_epoch_payload(payload: dict[str, Any]) -> dict[str, Any]:
                     f"latency avg/p95(ms): `{avg_sim_latency_ms}` / `{p95_sim_latency_ms}`\n"
                     f"avg slippage_cost_usdc: `{avg_slippage_cost}` | expired: `{order_expired_count}` | "
                     f"pnl gross/net: `{pnl_gross_usdc}` / `{pnl_net_usdc}`"
+                ),
+            },
+        },
+        {
+            "type": "section",
+            "text": {
+                "type": "mrkdwn",
+                "text": (
+                    "*消费与可比性*\n"
+                    f"drop_total/rate: `{drop_total}` / `{drop_rate}` | max_consecutive_drop: `{max_consecutive_drop}`\n"
+                    f"queue_depth_p95: `{queue_depth_p95}` | consume_latency_p95(ms): `{consume_latency_p95}` | "
+                    f"staleness_p95(ms): `{staleness_p95_ms}`\n"
+                    f"timeout_count: `{timeout_count}` | comparability_degraded: `{comparability_degraded}`"
                 ),
             },
         },

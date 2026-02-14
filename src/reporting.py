@@ -101,6 +101,13 @@ class EpochStats:
     order_expired_count: int = 0
     pnl_gross_usdc: float = 0.0
     pnl_net_usdc: float = 0.0
+    drop_total: int = 0
+    drop_streak_current: int = 0
+    max_consecutive_drop: int = 0
+    timeout_count: int = 0
+    queue_depth_after_samples: list[float] = field(default_factory=list)
+    consume_latency_samples_ms: list[float] = field(default_factory=list)
+    staleness_samples_ms: list[float] = field(default_factory=list)
 
     def ingest(self, payload: dict[str, Any], ts: int) -> None:
         self.ticks += 1
@@ -161,6 +168,25 @@ class EpochStats:
         self.limit_max_avg.add(payload.get("Limit_max"))
         self.risk_usdc_avg.add(payload.get("risk_usdc"))
         self.shares_final_avg.add(payload.get("shares_final"))
+        qd = _to_number(payload.get("queue_depth_after"))
+        if qd is not None:
+            self.queue_depth_after_samples.append(qd)
+        consume_ms = _to_number(payload.get("consume_latency_ms"))
+        if consume_ms is not None:
+            self.consume_latency_samples_ms.append(consume_ms)
+        staleness_ms = _to_number(payload.get("staleness_ms"))
+        if staleness_ms is not None:
+            self.staleness_samples_ms.append(staleness_ms)
+        dropped = int(payload.get("dropped_oldest_this_tick") or 0)
+        if dropped > 0:
+            self.drop_total += dropped
+            self.drop_streak_current += 1
+            if self.drop_streak_current > self.max_consecutive_drop:
+                self.max_consecutive_drop = self.drop_streak_current
+        else:
+            self.drop_streak_current = 0
+        if bool(payload.get("timed_out")):
+            self.timeout_count += 1
 
         edge_bucket = payload.get("edge_bucket")
         if isinstance(edge_bucket, str) and edge_bucket:
@@ -220,6 +246,14 @@ class EpochStats:
             "order_expired_count": self.order_expired_count,
             "pnl_gross_usdc": self.pnl_gross_usdc,
             "pnl_net_usdc": self.pnl_net_usdc,
+            "drop_total": self.drop_total,
+            "drop_rate": _ratio(self.drop_total, self.ticks),
+            "max_consecutive_drop": self.max_consecutive_drop,
+            "queue_depth_p95": _pctile(self.queue_depth_after_samples, 95.0),
+            "consume_latency_p95": _pctile(self.consume_latency_samples_ms, 95.0),
+            "staleness_p95_ms": _pctile(self.staleness_samples_ms, 95.0),
+            "timeout_count": self.timeout_count,
+            "comparability_degraded": bool(self.drop_total > 0 or self.timeout_count > 0),
         }
 
 
@@ -236,6 +270,8 @@ class DayStats:
     action_counts: Counter[str] = field(default_factory=Counter)
     epoch_ends_seen: set[int] = field(default_factory=set)
     slugs_seen: set[str] = field(default_factory=set)
+    drop_total: int = 0
+    timeout_count: int = 0
 
     def ingest(self, payload: dict[str, Any], ts: int) -> None:
         self.ticks += 1
@@ -262,6 +298,9 @@ class DayStats:
                 continue
             action_name = str(action.get("action", "UNKNOWN"))
             self.action_counts[action_name] += 1
+        self.drop_total += int(payload.get("dropped_oldest_this_tick") or 0)
+        if bool(payload.get("timed_out")):
+            self.timeout_count += 1
 
     def as_report(self, now_ts: int, closed: bool) -> dict[str, Any]:
         return {
@@ -283,6 +322,10 @@ class DayStats:
             "replaces": self.action_counts.get("replace", 0),
             "safe_mode_events": self.decision_counts.get("SAFE_MODE", 0),
             "slugs_seen": sorted(self.slugs_seen),
+            "drop_total": self.drop_total,
+            "drop_rate": _ratio(self.drop_total, self.ticks),
+            "timeout_count": self.timeout_count,
+            "comparability_degraded": bool(self.drop_total > 0 or self.timeout_count > 0),
         }
 
 

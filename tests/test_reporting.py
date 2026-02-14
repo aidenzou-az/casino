@@ -42,6 +42,12 @@ def test_epoch_report_emitted_after_epoch_end(tmp_path: Path) -> None:
     assert "avg_shares_final" in rows[0]
     assert "edge_bucket_counts" in rows[0]
     assert "sizer_reason_counts" in rows[0]
+    assert "drop_rate" in rows[0]
+    assert "drop_total" in rows[0]
+    assert "queue_depth_p95" in rows[0]
+    assert "consume_latency_p95" in rows[0]
+    assert "staleness_p95_ms" in rows[0]
+    assert "comparability_degraded" in rows[0]
 
 
 def test_daily_report_emitted_on_day_rollover(tmp_path: Path) -> None:

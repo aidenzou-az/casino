@@ -54,6 +54,12 @@ Required for live operation:
 - `BOT_SHADOW_TICK_EPSILON_MULT`: touch/cross epsilon in ticks (default `1.0`)
 - `BOT_SHADOW_P_FILL_WHEN_TOUCH`: touch fill probability in shadow (default `0.0`)
 - `BOT_SHADOW_MATCH_SNAPSHOT_POLICY`: currently `nearest_or_next`
+- `BOT_MULTI_STRATEGY_ENABLED`: enable shared collector + multi-strategy runner (default `false`)
+- `BOT_MULTI_PROFILES_PATH`: multi-runner strategy profile JSON (default `configs/paper_profiles.json`)
+- `BOT_COLLECTOR_LOG_PATH`: shared collector JSONL log path (default `logs/collector_shared.jsonl`)
+- `BOT_FANOUT_QUEUE_MAXSIZE`: per-strategy queue max size (default `2`)
+- `BOT_STRATEGY_TICK_TIMEOUT_MS`: per-strategy tick timeout (default `700`)
+- `BOT_CONSUMER_DROP_POLICY`: currently `drop_oldest_keep_latest`
 - `CLOB_PRIVATE_KEY`: required in `phase3` for live order submission
 - `CLOB_CHAIN_ID`: default `137`
 - `CLOB_SIGNATURE_TYPE`: default `1`
@@ -133,6 +139,22 @@ AB_DAY=$(date -u +%F) ./scripts/paper_checkpoint_monitor.sh
 Notes:
 - `paper_3way_health.sh` and `paper_3way_eval.sh` auto-detect optional `V-D` if its pid/log files exist.
 - `paper_3way_stop.sh` also stops `V-D` when present.
+
+Single-process shared collector orchestration (A/B/C/D from one snapshot stream):
+
+```bash
+# start multi runner (1 collector + N strategy workers)
+BOT_SLACK_WEBHOOK_URL='YOUR_WEBHOOK' ./scripts/paper_multi_start.sh
+
+# health snapshot per strategy with drop/latency/comparability metrics
+./scripts/paper_multi_health.sh
+
+# graceful stop
+./scripts/paper_multi_stop.sh
+```
+
+`configs/paper_profiles.json` defines strategy matrix/log paths/slack toggle.  
+Collector telemetry is written to `logs/collector_shared.jsonl`.
 
 Recommended today-first run:
 

@@ -73,6 +73,12 @@ class BotConfig:
     shadow_tick_epsilon_mult: float = 1.0
     shadow_p_fill_when_touch: float = 0.0
     shadow_match_snapshot_policy: str = "nearest_or_next"
+    multi_strategy_enabled: bool = False
+    multi_profiles_path: Path = Path("configs/paper_profiles.json")
+    collector_log_path: Path = Path("logs/collector_shared.jsonl")
+    fanout_queue_maxsize: int = 2
+    strategy_tick_timeout_ms: int = 700
+    consumer_drop_policy: str = "drop_oldest_keep_latest"
 
     @staticmethod
     def from_env() -> "BotConfig":
@@ -112,6 +118,11 @@ class BotConfig:
         if not (0.0 <= shadow_p_fill_when_touch <= 1.0):
             raise ValueError(
                 f"BOT_SHADOW_P_FILL_WHEN_TOUCH must be in [0,1], got {shadow_p_fill_when_touch}"
+            )
+        consumer_drop_policy = os.getenv("BOT_CONSUMER_DROP_POLICY", "drop_oldest_keep_latest").lower()
+        if consumer_drop_policy not in {"drop_oldest_keep_latest"}:
+            raise ValueError(
+                f"BOT_CONSUMER_DROP_POLICY must be drop_oldest_keep_latest, got {consumer_drop_policy!r}"
             )
 
         return BotConfig(
@@ -173,4 +184,11 @@ class BotConfig:
             shadow_tick_epsilon_mult=float(os.getenv("BOT_SHADOW_TICK_EPSILON_MULT", "1.0")),
             shadow_p_fill_when_touch=shadow_p_fill_when_touch,
             shadow_match_snapshot_policy=shadow_match_snapshot_policy,
+            multi_strategy_enabled=os.getenv("BOT_MULTI_STRATEGY_ENABLED", "false").lower()
+            in {"1", "true", "yes", "y"},
+            multi_profiles_path=Path(os.getenv("BOT_MULTI_PROFILES_PATH", "configs/paper_profiles.json")),
+            collector_log_path=Path(os.getenv("BOT_COLLECTOR_LOG_PATH", "logs/collector_shared.jsonl")),
+            fanout_queue_maxsize=max(1, int(os.getenv("BOT_FANOUT_QUEUE_MAXSIZE", "2"))),
+            strategy_tick_timeout_ms=max(50, int(os.getenv("BOT_STRATEGY_TICK_TIMEOUT_MS", "700"))),
+            consumer_drop_policy=consumer_drop_policy,
         )
