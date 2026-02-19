@@ -92,6 +92,14 @@ class BotConfig:
     require_dd_improvement: bool = True
     v24_autopromote_enabled: bool = False
     live_config_path: Path = Path("configs/v24_live_config.json")
+    hyp_stage15_enabled: bool = True
+    hyp_stage15_window_hours: int = 4
+    hyp_stage2_forward_hours: int = 4
+    hyp_stage15_pnl_floor_ratio: float = 0.70
+    hyp_stage2_pnl_noninferior_ratio: float = 0.98
+    hyp_stage2_dd_tolerance_ratio: float = 1.05
+    hyp_stage2_fill_rate_floor_ratio: float = 0.80
+    hyp_single_active_challenger: bool = True
 
     @staticmethod
     def from_env() -> "BotConfig":
@@ -219,4 +227,13 @@ class BotConfig:
             v24_autopromote_enabled=os.getenv("BOT_V24_AUTOPROMOTE_ENABLED", "false").lower()
             in {"1", "true", "yes", "y"},
             live_config_path=Path(os.getenv("BOT_V24_LIVE_CONFIG_PATH", "configs/v24_live_config.json")),
+            hyp_stage15_enabled=os.getenv("BOT_HYP_STAGE15_ENABLED", "true").lower() in {"1", "true", "yes", "y"},
+            hyp_stage15_window_hours=max(1, int(os.getenv("BOT_HYP_STAGE15_WINDOW_HOURS", "4"))),
+            hyp_stage2_forward_hours=max(1, int(os.getenv("BOT_HYP_STAGE2_FORWARD_HOURS", "4"))),
+            hyp_stage15_pnl_floor_ratio=max(0.0, float(os.getenv("BOT_HYP_STAGE15_PNL_FLOOR_RATIO", "0.70"))),
+            hyp_stage2_pnl_noninferior_ratio=max(0.0, float(os.getenv("BOT_HYP_STAGE2_PNL_NONINFERIOR_RATIO", "0.98"))),
+            hyp_stage2_dd_tolerance_ratio=max(0.0, float(os.getenv("BOT_HYP_STAGE2_DD_TOLERANCE_RATIO", "1.05"))),
+            hyp_stage2_fill_rate_floor_ratio=max(0.0, float(os.getenv("BOT_HYP_STAGE2_FILL_RATE_FLOOR_RATIO", "0.80"))),
+            hyp_single_active_challenger=os.getenv("BOT_HYP_SINGLE_ACTIVE_CHALLENGER", "true").lower()
+            in {"1", "true", "yes", "y"},
         )
