@@ -1,0 +1,13 @@
+{
+  "version": "v24_live",
+  "params": {
+    "BOT_K": 3.0,
+    "BOT_SIGMA_FLOOR": 0.00015,
+    "BOT_M0": 0.01,
+    "BOT_EST_MAKER_FRICTION": 0.003,
+    "BOT_C_FLOOR": 0.02,
+    "BOT_LAMBDA_KELLY": 0.2
+  },
+  "updated_at": 0
+}
+

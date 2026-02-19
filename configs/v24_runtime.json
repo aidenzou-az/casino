@@ -1,0 +1,17 @@
+{
+  "champion_mode": "phase2",
+  "champion_phase2_engine": "legacy",
+  "champion_shadow_enabled": false,
+  "champion_log_path": "logs/v24_champion.jsonl",
+  "champion_env": {
+    "BOT_SLACK_ENABLED": "false"
+  },
+  "challenger_mode": "phase2",
+  "challenger_log_path": "logs/v24_challenger.jsonl",
+  "challenger_env": {
+    "BOT_POSITION_SIZER_ENABLED": "true"
+  },
+  "research_output_dir": "logs/v24_research",
+  "live_config_path": "configs/v24_live_config.json"
+}
+

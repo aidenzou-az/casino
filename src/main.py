@@ -32,6 +32,7 @@ from .runtime_common import ActiveEntryContext, best_post_only_price, costs_dict
 from .slack_reporter import SlackWebhookSink
 from .strike import StrikeTracker
 from .utils_time import minutes_remaining
+from .v24.recorder_client import RecorderPipeline, build_recorder_pipeline
 
 
 class SyntheticOrderBookSource:
@@ -45,6 +46,13 @@ class SyntheticOrderBookSource:
 
 async def run_bot(config: BotConfig, once: bool = False) -> None:
     logger = JsonlLogger(config.log_path)
+    recorder_pipeline: RecorderPipeline = build_recorder_pipeline(
+        config,
+        strategy_id="single",
+        mode=config.mode,
+        log_path=config.log_path,
+    )
+    recorder = recorder_pipeline.client
     report_logger = JsonlLogger(config.report_log_path)
     slack_sink = SlackWebhookSink(
         webhook_url=config.slack_webhook_url,
@@ -97,6 +105,10 @@ async def run_bot(config: BotConfig, once: bool = False) -> None:
 
     stop_event = asyncio.Event()
 
+    def _emit_v24(payload: dict[str, Any]) -> None:
+        recorder.emit_tick_snapshot(payload)
+        recorder.emit_order_events(payload)
+
     def _request_stop() -> None:
         stop_event.set()
 
@@ -129,6 +141,7 @@ async def run_bot(config: BotConfig, once: bool = False) -> None:
                 logger.log("epoch", payload)
                 reporter.ingest_tick(payload, ts=now)
                 reporter.flush_closed_epochs(now_ts=now)
+                _emit_v24(payload)
                 if once:
                     break
                 await asyncio.sleep(config.decision_interval_s)
@@ -148,6 +161,7 @@ async def run_bot(config: BotConfig, once: bool = False) -> None:
                 logger.log("epoch", payload)
                 reporter.ingest_tick(payload, ts=now)
                 reporter.flush_closed_epochs(now_ts=now)
+                _emit_v24(payload)
                 if once:
                     break
                 await asyncio.sleep(config.decision_interval_s)
@@ -188,6 +202,7 @@ async def run_bot(config: BotConfig, once: bool = False) -> None:
                     logger.log("epoch", payload)
                     reporter.ingest_tick(payload, ts=now)
                     reporter.flush_closed_epochs(now_ts=now)
+                    _emit_v24(payload)
                     if once:
                         break
                     await asyncio.sleep(config.decision_interval_s)
@@ -236,6 +251,7 @@ async def run_bot(config: BotConfig, once: bool = False) -> None:
                 logger.log("epoch", payload)
                 reporter.ingest_tick(payload, ts=now)
                 reporter.flush_closed_epochs(now_ts=now)
+                _emit_v24(payload)
                 if once:
                     break
                 await asyncio.sleep(config.decision_interval_s)
@@ -627,6 +643,7 @@ async def run_bot(config: BotConfig, once: bool = False) -> None:
             logger.log("epoch", payload)
             reporter.ingest_tick(payload, ts=now)
             reporter.flush_closed_epochs(now_ts=now)
+            _emit_v24(payload)
             strike_tracker.cleanup(now_ts=now)
 
             if once:
@@ -663,6 +680,8 @@ async def run_bot(config: BotConfig, once: bool = False) -> None:
         )
         reporter.flush_on_shutdown(now_ts=int(time.time()))
         await proxy.stop()
+        recorder.emit_process_health("shutdown", shutdown_reason=shutdown_reason, shutdown_error=shutdown_error)
+        recorder_pipeline.stop()
 
 
 def parse_args() -> argparse.Namespace:

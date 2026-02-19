@@ -79,6 +79,19 @@ class BotConfig:
     fanout_queue_maxsize: int = 2
     strategy_tick_timeout_ms: int = 700
     consumer_drop_policy: str = "drop_oldest_keep_latest"
+    v24_enabled: bool = False
+    data_lake_root: Path = Path("data_lake")
+    recorder_queue_size: int = 20000
+    recorder_flush_rows: int = 10000
+    recorder_flush_sec: float = 60.0
+    wfo_interval_hours: int = 4
+    wfo_window_hours: int = 72
+    wfo_min_valid_ticks: int = 1000
+    challenge_eval_hours: int = 24
+    promote_pnl_ratio_min: float = 1.05
+    require_dd_improvement: bool = True
+    v24_autopromote_enabled: bool = False
+    live_config_path: Path = Path("configs/v24_live_config.json")
 
     @staticmethod
     def from_env() -> "BotConfig":
@@ -191,4 +204,19 @@ class BotConfig:
             fanout_queue_maxsize=max(1, int(os.getenv("BOT_FANOUT_QUEUE_MAXSIZE", "2"))),
             strategy_tick_timeout_ms=max(50, int(os.getenv("BOT_STRATEGY_TICK_TIMEOUT_MS", "700"))),
             consumer_drop_policy=consumer_drop_policy,
+            v24_enabled=os.getenv("BOT_V24_ENABLED", "false").lower() in {"1", "true", "yes", "y"},
+            data_lake_root=Path(os.getenv("BOT_DATA_LAKE_ROOT", "data_lake")),
+            recorder_queue_size=max(100, int(os.getenv("BOT_RECORDER_QUEUE_SIZE", "20000"))),
+            recorder_flush_rows=max(1, int(os.getenv("BOT_RECORDER_FLUSH_ROWS", "10000"))),
+            recorder_flush_sec=max(1.0, float(os.getenv("BOT_RECORDER_FLUSH_SEC", "60"))),
+            wfo_interval_hours=max(1, int(os.getenv("BOT_WFO_INTERVAL_HOURS", "4"))),
+            wfo_window_hours=max(24, int(os.getenv("BOT_WFO_WINDOW_HOURS", "72"))),
+            wfo_min_valid_ticks=max(10, int(os.getenv("BOT_WFO_MIN_VALID_TICKS", "1000"))),
+            challenge_eval_hours=max(1, int(os.getenv("BOT_CHALLENGE_EVAL_HOURS", "24"))),
+            promote_pnl_ratio_min=max(1.0, float(os.getenv("BOT_PROMOTE_PNL_RATIO_MIN", "1.05"))),
+            require_dd_improvement=os.getenv("BOT_REQUIRE_DD_IMPROVEMENT", "true").lower()
+            in {"1", "true", "yes", "y"},
+            v24_autopromote_enabled=os.getenv("BOT_V24_AUTOPROMOTE_ENABLED", "false").lower()
+            in {"1", "true", "yes", "y"},
+            live_config_path=Path(os.getenv("BOT_V24_LIVE_CONFIG_PATH", "configs/v24_live_config.json")),
         )

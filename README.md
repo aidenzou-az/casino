@@ -27,6 +27,7 @@ Production-oriented Python 3.10+ bot scaffold implementing the V2.1.2 specificat
 python3.10 -m venv .venv
 source .venv/bin/activate
 pip install -U pip pytest numpy duckdb py-clob-client
+pip install -U polars
 ```
 
 ## Environment Variables
@@ -60,6 +61,18 @@ Required for live operation:
 - `BOT_FANOUT_QUEUE_MAXSIZE`: per-strategy queue max size (default `2`)
 - `BOT_STRATEGY_TICK_TIMEOUT_MS`: per-strategy tick timeout (default `700`)
 - `BOT_CONSUMER_DROP_POLICY`: currently `drop_oldest_keep_latest`
+- `BOT_V24_ENABLED`: enable V2.4 recorder process (default `false`)
+- `BOT_DATA_LAKE_ROOT`: parquet data lake root (default `data_lake`)
+- `BOT_RECORDER_QUEUE_SIZE`: recorder IPC queue size (default `20000`)
+- `BOT_RECORDER_FLUSH_ROWS`: recorder flush threshold rows (default `10000`)
+- `BOT_RECORDER_FLUSH_SEC`: recorder flush interval seconds (default `60`)
+- `BOT_WFO_INTERVAL_HOURS`: V2.4 optimizer cadence (default `4`)
+- `BOT_WFO_WINDOW_HOURS`: V2.4 optimizer lookback window (default `72`)
+- `BOT_WFO_MIN_VALID_TICKS`: minimum valid ticks for challenger generation (default `1000`)
+- `BOT_CHALLENGE_EVAL_HOURS`: champion/challenger compare window (default `24`)
+- `BOT_PROMOTE_PNL_RATIO_MIN`: minimum challenger pnl multiplier (default `1.05`)
+- `BOT_REQUIRE_DD_IMPROVEMENT`: require lower drawdown to promote (default `true`)
+- `BOT_V24_AUTOPROMOTE_ENABLED`: allow automatic promotion (default `false`)
 - `CLOB_PRIVATE_KEY`: required in `phase3` for live order submission
 - `CLOB_CHAIN_ID`: default `137`
 - `CLOB_SIGNATURE_TYPE`: default `1`
@@ -227,6 +240,20 @@ Single-iteration dry run:
 
 ```bash
 python -m src.main --mode phase1 --once
+```
+
+V2.4 hypervisor (observe first, then autopromote when ready):
+
+```bash
+./scripts/v24_hypervisor_start.sh
+./scripts/v24_hypervisor_health.sh
+./scripts/v24_hypervisor_stop.sh
+```
+
+Research harness manual run:
+
+```bash
+python -m src.research.wfo_optimizer --window-hours 72 --step-hours 4
 ```
 
 ## Tests

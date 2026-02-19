@@ -22,6 +22,7 @@ from .runtime_common import ActiveEntryContext, best_post_only_price, costs_dict
 from .slack_reporter import SlackWebhookSink
 from .strike import StrikeTracker
 from .utils_time import minutes_remaining
+from .v24.recorder_client import RecorderPipeline, build_recorder_pipeline
 
 
 @dataclass(frozen=True)
@@ -41,6 +42,13 @@ class StrategyRuntime:
         self.config = _config_from_spec(base_config, spec)
 
         self.logger = JsonlLogger(Path(spec.log_path))
+        self.recorder_pipeline: RecorderPipeline = build_recorder_pipeline(
+            self.config,
+            strategy_id=self.strategy_id,
+            mode=self.config.mode,
+            log_path=Path(spec.log_path),
+        )
+        self.recorder = self.recorder_pipeline.client
         self.report_logger = JsonlLogger(Path(spec.report_log_path))
         self.slack_sink = SlackWebhookSink(
             webhook_url=self.config.slack_webhook_url,
@@ -668,11 +676,15 @@ class StrategyRuntime:
             },
         )
         self.reporter.flush_on_shutdown(now_ts=int(time.time()))
+        self.recorder.emit_process_health("shutdown", shutdown_reason=shutdown_reason, shutdown_error=shutdown_error)
+        self.recorder_pipeline.stop()
 
     def _log_epoch(self, payload: dict[str, Any]) -> None:
         self.logger.log("epoch", payload)
         self.reporter.ingest_tick(payload, ts=int(payload.get("timestamps") or time.time()))
         self.reporter.flush_closed_epochs(now_ts=int(payload.get("timestamps") or time.time()))
+        self.recorder.emit_tick_snapshot(payload)
+        self.recorder.emit_order_events(payload)
 
 
 def _config_from_spec(base: BotConfig, spec: StrategySpec) -> BotConfig:
