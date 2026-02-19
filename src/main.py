@@ -56,7 +56,7 @@ async def run_bot(config: BotConfig, once: bool = False) -> None:
     report_logger = JsonlLogger(config.report_log_path)
     slack_sink = SlackWebhookSink(
         webhook_url=config.slack_webhook_url,
-        enabled=(config.slack_enabled or bool(config.slack_webhook_url)),
+        enabled=config.slack_enabled,
         timeout_s=config.slack_timeout_s,
     )
     reporter = ReportGenerator(report_logger, sink=slack_sink)

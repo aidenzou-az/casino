@@ -546,7 +546,9 @@ def _start_bot_process(
     env["BOT_PHASE2_ENGINE"] = str(phase2_engine)
     env["BOT_SHADOW_MODE_ENABLED"] = "true" if shadow_enabled else "false"
     env["BOT_V24_ENABLED"] = "true"
-    env["BOT_SLACK_ENABLED"] = env.get("BOT_SLACK_ENABLED", "false")
+    # Do not inherit parent Slack settings by default; runtime config must opt in explicitly.
+    env["BOT_SLACK_ENABLED"] = "false"
+    env["BOT_SLACK_WEBHOOK_URL"] = ""
     for key, value in extra_env.items():
         env[str(key)] = str(value)
     out_path = log_path.with_suffix(".out")
